@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 校园表白墙</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1>校园表白墙</h1>
+            <p class="subtitle">勇敢表达，不留遗憾</p>
+            
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" required placeholder="请输入用户名">
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" required placeholder="请输入密码">
+                </div>
+                
+                <div class="form-group">
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="isAdmin">
+                        <span>管理员登录</span>
+                    </label>
+                </div>
+                
+                <button type="submit" class="btn btn-primary btn-block">登录</button>
+            </form>
+            
+            <p class="auth-link">
+                还没有账号？<a href="register.html">立即注册</a>
+            </p>
+            <p class="auth-link">
+                <a href="index.html">返回首页</a>
+            </p>
+        </div>
+    </div>
+    
+    <script src="js/api.js"></script>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const isAdmin = document.getElementById('isAdmin').checked;
+            
+            try {
+                let response;
+                if (isAdmin) {
+                    response = await api.auth.adminLogin({ username, password });
+                } else {
+                    response = await api.auth.login({ username, password });
+                }
+                
+                showToast(response.message, 'success');
+                
+                setTimeout(() => {
+                    if (response.user_type === 'admin') {
+                        redirectTo('admin.html');
+                    } else {
+                        redirectTo('index.html');
+                    }
+                }, 500);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>
