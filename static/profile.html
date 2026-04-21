@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 校园表白墙</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>校园表白墙</h1>
+            <nav id="navBar">
+                <a href="index.html">首页</a>
+                <a href="publish.html" class="btn-disabled" title="请先登录后再发布内容">发布</a>
+                <a href="profile.html" class="active">个人中心</a>
+                <a href="login.html" class="btn btn-primary btn-small">登录</a>
+            </nav>
+        </header>
+        
+        <div id="mainContent">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+    
+    <div id="editModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>编辑资料</h3>
+                <button class="modal-close" onclick="closeModal('editModal')">&times;</button>
+            </div>
+            <form id="editForm">
+                <div class="form-group">
+                    <label>昵称</label>
+                    <input type="text" id="editNickname">
+                </div>
+                <div class="form-group">
+                    <label>性别</label>
+                    <select id="editGender">
+                        <option value="">请选择</option>
+                        <option value="male">男</option>
+                        <option value="female">女</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>个人简介</label>
+                    <textarea id="editBio" rows="4"></textarea>
+                </div>
+                <div style="display: flex; gap: 15px;">
+                    <button type="submit" class="btn btn-primary">保存</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('editModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="passwordModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>修改密码</h3>
+                <button class="modal-close" onclick="closeModal('passwordModal')">&times;</button>
+            </div>
+            <form id="passwordForm">
+                <div class="form-group">
+                    <label>原密码</label>
+                    <input type="password" id="oldPassword" required>
+                </div>
+                <div class="form-group">
+                    <label>新密码</label>
+                    <input type="password" id="newPassword" required>
+                </div>
+                <div class="form-group">
+                    <label>确认新密码</label>
+                    <input type="password" id="confirmNewPassword" required>
+                </div>
+                <div style="display: flex; gap: 15px;">
+                    <button type="submit" class="btn btn-primary">确认修改</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('passwordModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="js/api.js"></script>
+    <script>
+        let currentUser = null;
+        let currentTab = 'posts';
+        
+        async function init() {
+            try {
+                const response = await api.auth.getCurrentUser();
+                currentUser = response.user;
+                
+                if (response.user_type === 'admin') {
+                    document.getElementById('navBar').innerHTML = `
+                        <a href="admin.html">管理后台</a>
+                        <button class="btn btn-danger btn-small" onclick="handleLogout()">退出</button>
+                    `;
+                    renderAdminPage();
+                    return;
+                }
+                
+                document.getElementById('navBar').innerHTML = `
+                    <a href="index.html">首页</a>
+                    <a href="publish.html">发布</a>
+                    <a href="profile.html" class="active">个人中心</a>
+                    <button class="btn btn-danger btn-small" onclick="handleLogout()">退出</button>
+                `;
+                
+                renderUserPage();
+                
+            } catch (error) {
+                renderNotLoggedInPage();
+            }
+            
+            initForms();
+        }
+        
+        function renderNotLoggedInPage() {
+            const mainContent = document.getElementById('mainContent');
+            mainContent.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.5">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                    </div>
+                    <h4>需要登录才能访问</h4>
+                    <p>登录后可以查看您发布的帖子、评论记录，以及管理个人资料</p>
+                    <div class="empty-actions">
+                        <a href="login.html" class="btn btn-primary">立即登录</a>
+                        <a href="register.html" class="btn btn-secondary">注册账号</a>
+                        <a href="index.html" class="btn btn-secondary">返回首页</a>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderAdminPage() {
+            const mainContent = document.getElementById('mainContent');
+            mainContent.innerHTML = `
+                <div class="content-card">
+                    <div class="profile-header">
+                        <div class="profile-avatar">${getAvatarInitial(currentUser.username)}</div>
+                        <div class="profile-info">
+                            <h2>${currentUser.username}</h2>
+                            <p>管理员账号</p>
+                            <p>创建时间：${currentUser.created_at}</p>
+                            ${currentUser.last_login ? `<p>上次登录：${currentUser.last_login}</p>` : ''}
+                        </div>
+                    </div>
+                </div>
+                <div class="content-card" style="margin-top: 20px;">
+                    <div class="empty-state" style="padding: 24px;">
+                        <div class="empty-icon" style="width: 60px; height: 60px; margin-bottom: 10px;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.5">
+                                <rect x="3" y="3" width="7" height="7"></rect>
+                                <rect x="14" y="3" width="7" height="7"></rect>
+                                <rect x="14" y="14" width="7" height="7"></rect>
+                                <rect x="3" y="14" width="7" height="7"></rect>
+                            </svg>
+                        </div>
+                        <h4>管理员功能</h4>
+                        <p>进入管理后台可进行用户管理、内容审核、公告发布等操作</p>
+                        <div class="empty-actions" style="margin-top: 15px;">
+                            <a href="admin.html" class="btn btn-primary">进入管理后台</a>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderUserPage() {
+            const mainContent = document.getElementById('mainContent');
+            mainContent.innerHTML = `
+                <div class="content-card" id="profileContent">
+                    <div class="profile-header">
+                        <div class="profile-avatar">${getAvatarInitial(currentUser.nickname || currentUser.username)}</div>
+                        <div class="profile-info">
+                            <h2>${currentUser.nickname || currentUser.username}</h2>
+                            <p>用户名：${currentUser.username}</p>
+                            <p>邮箱：${currentUser.email}</p>
+                            ${currentUser.gender ? `<p>性别：${currentUser.gender === 'male' ? '男' : currentUser.gender === 'female' ? '女' : '其他'}</p>` : ''}
+                            ${currentUser.bio ? `<p>简介：${currentUser.bio}</p>` : ''}
+                            <p>注册时间：${currentUser.created_at}</p>
+                            <div class="stats-row">
+                                <div class="stat-box">
+                                    <div class="num">${currentUser.is_banned ? '已封禁' : '正常'}</div>
+                                    <div class="lbl">账号状态</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="admin-tabs" id="profileTabs" style="margin-top: 20px; display: flex;">
+                    <button class="admin-tab active" data-tab="posts">我的帖子</button>
+                    <button class="admin-tab" data-tab="comments">我的评论</button>
+                    <button class="admin-tab" data-tab="edit">编辑资料</button>
+                    <button class="admin-tab" data-tab="password">修改密码</button>
+                </div>
+                
+                <div id="tabContent" style="margin-top: 20px;"></div>
+            `;
+            
+            initTabs();
+            loadTabContent();
+        }
+        
+        function initTabs() {
+            document.querySelectorAll('.admin-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    currentTab = this.dataset.tab;
+                    loadTabContent();
+                });
+            });
+        }
+        
+        async function loadTabContent() {
+            const tabContent = document.getElementById('tabContent');
+            if (!tabContent) return;
+            
+            if (currentTab === 'posts') {
+                await loadMyPosts();
+            } else if (currentTab === 'comments') {
+                await loadMyComments();
+            } else if (currentTab === 'edit') {
+                openEditModal();
+            } else if (currentTab === 'password') {
+                openPasswordModal();
+            }
+        }
+        
+        async function loadMyPosts() {
+            const tabContent = document.getElementById('tabContent');
+            tabContent.innerHTML = '<div class="content-card loading">加载中...</div>';
+            
+            try {
+                const response = await api.posts.getMyPosts({ per_page: 50 });
+                
+                if (response.data.posts.length === 0) {
+                    tabContent.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.5">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                </svg>
+                            </div>
+                            <h4>暂无发布的帖子</h4>
+                            <p>去发布一条表白或祝福吧，勇敢表达你的心意！</p>
+                            <div class="empty-actions">
+                                <a href="publish.html" class="btn btn-primary">去发布</a>
+                                <a href="index.html" class="btn btn-secondary">随便看看</a>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    tabContent.innerHTML = response.data.posts.map(post => `
+                        <div class="post-card">
+                            <div class="post-header">
+                                <span class="post-type-tag ${getPostTypeClass(post.post_type)}">${getPostTypeLabel(post.post_type)}</span>
+                                <span style="color: #999; font-size: 13px;">${formatDate(post.created_at)}</span>
+                            </div>
+                            <div class="post-content" onclick="goToPost(${post.id})" style="cursor: pointer;">${escapeHtml(post.content.substring(0, 200))}${post.content.length > 200 ? '...' : ''}</div>
+                            <div class="post-actions">
+                                <span style="color: #999; font-size: 13px;">
+                                    👍 ${post.like_count} &nbsp; 💬 ${post.comment_count} &nbsp; 👁 ${post.view_count}
+                                </span>
+                                <span style="margin-left: auto;">
+                                    <span class="status-badge ${getStatusClass(post.status)}">${getStatusLabel(post.status)}</span>
+                                </span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                tabContent.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="#ff4757" stroke-width="1.5">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="15" y1="9" x2="9" y2="15"></line>
+                                <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                        </div>
+                        <h4>加载失败</h4>
+                        <p>${error.message}</p>
+                        <div class="empty-actions">
+                            <button class="btn btn-primary" onclick="loadMyPosts()">重新加载</button>
+                            <a href="index.html" class="btn btn-secondary">返回首页</a>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        
+        async function loadMyComments() {
+            const tabContent = document.getElementById('tabContent');
+            tabContent.innerHTML = '<div class="content-card loading">加载中...</div>';
+            
+            try {
+                const response = await api.comments.getMyComments({ per_page: 50 });
+                
+                if (response.data.comments.length === 0) {
+                    tabContent.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.5">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                                </svg>
+                            </div>
+                            <h4>暂无评论</h4>
+                            <p>去帖子下面发表你的看法，和大家互动吧！</p>
+                            <div class="empty-actions">
+                                <a href="index.html" class="btn btn-primary">去逛逛</a>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    tabContent.innerHTML = response.data.comments.map(comment => `
+                        <div class="post-card">
+                            <div class="post-header">
+                                <span style="color: #999; font-size: 13px;">${formatDate(comment.created_at)}</span>
+                                <span class="status-badge ${getStatusClass(comment.status)}">${getStatusLabel(comment.status)}</span>
+                            </div>
+                            <div class="post-content" onclick="goToPost(${comment.post_id})" style="cursor: pointer;">${escapeHtml(comment.content)}</div>
+                            <p style="color: #666; font-size: 13px; margin-top: 10px;">
+                                <a href="post.html?id=${comment.post_id}" style="color: #667eea; text-decoration: none;">查看原帖子 →</a>
+                            </p>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                tabContent.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="#ff4757" stroke-width="1.5">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="15" y1="9" x2="9" y2="15"></line>
+                                <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                        </div>
+                        <h4>加载失败</h4>
+                        <p>${error.message}</p>
+                        <div class="empty-actions">
+                            <button class="btn btn-primary" onclick="loadMyComments()">重新加载</button>
+                            <a href="index.html" class="btn btn-secondary">返回首页</a>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        
+        function openEditModal() {
+            document.getElementById('editNickname').value = currentUser ? (currentUser.nickname || '') : '';
+            document.getElementById('editGender').value = currentUser ? (currentUser.gender || '') : '';
+            document.getElementById('editBio').value = currentUser ? (currentUser.bio || '') : '';
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+        
+        function openPasswordModal() {
+            document.getElementById('oldPassword').value = '';
+            document.getElementById('newPassword').value = '';
+            document.getElementById('confirmNewPassword').value = '';
+            document.getElementById('passwordModal').classList.remove('hidden');
+        }
+        
+        function initForms() {
+            document.getElementById('editForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const data = {};
+                const nickname = document.getElementById('editNickname').value.trim();
+                const gender = document.getElementById('editGender').value;
+                const bio = document.getElementById('editBio').value.trim();
+                
+                if (nickname) data.nickname = nickname;
+                if (gender) data.gender = gender;
+                data.bio = bio;
+                
+                try {
+                    const response = await api.auth.updateProfile(data);
+                    currentUser = response.user;
+                    showToast(response.message, 'success');
+                    closeModal('editModal');
+                    renderUserPage();
+                    
+                } catch (error) {
+                    showToast(error.message, 'error');
+                }
+            });
+            
+            document.getElementById('passwordForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const oldPassword = document.getElementById('oldPassword').value;
+                const newPassword = document.getElementById('newPassword').value;
+                const confirmNewPassword = document.getElementById('confirmNewPassword').value;
+                
+                if (newPassword !== confirmNewPassword) {
+                    showToast('两次输入的新密码不一致', 'error');
+                    return;
+                }
+                
+                if (newPassword.length < 6) {
+                    showToast('新密码至少需要6位', 'error');
+                    return;
+                }
+                
+                try {
+                    const response = await api.auth.changePassword({
+                        old_password: oldPassword,
+                        new_password: newPassword
+                    });
+                    showToast(response.message, 'success');
+                    closeModal('passwordModal');
+                    
+                } catch (error) {
+                    showToast(error.message, 'error');
+                }
+            });
+        }
+        
+        function goToPost(postId) {
+            window.location.href = `post.html?id=${postId}`;
+        }
+        
+        async function handleLogout() {
+            try {
+                await api.auth.logout();
+                showToast('已退出登录', 'success');
+                setTimeout(() => {
+                    redirectTo('login.html');
+                }, 500);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+            
+            document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+            const postsTab = document.querySelector('.admin-tab[data-tab="posts"]');
+            if (postsTab) {
+                postsTab.classList.add('active');
+                currentTab = 'posts';
+            }
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        init();
+    </script>
+</body>
+</html>
