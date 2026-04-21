@@ -107,12 +107,18 @@ def admin_login():
         admin = Admin.query.filter_by(username=username).first()
         
         if admin and admin.check_password(password):
+            if admin.is_banned:
+                return jsonify({
+                    'success': False, 
+                    'message': '您的管理员账号已被封禁: ' + (admin.ban_reason or '')
+                }), 403
+            
             admin.last_login = datetime.utcnow()
             db.session.commit()
             login_user(admin)
             session['user_type'] = 'admin'
             
-            logger.info(f'管理员登录: {username}')
+            logger.info(f'管理员登录: {username}, 角色: {admin.role}')
             
             return jsonify({
                 'success': True,

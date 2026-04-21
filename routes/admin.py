@@ -12,6 +12,9 @@ admin = Blueprint('admin', __name__)
 def is_admin():
     return session.get('user_type') == 'admin' and isinstance(current_user, Admin)
 
+def is_super_admin():
+    return is_admin() and current_user.role == 'super_admin'
+
 def handle_db_error(e, operation='操作'):
     db.session.rollback()
     logger.error(f'{operation}失败: {str(e)}', exc_info=True)
@@ -73,6 +76,12 @@ def ban_user(user_id):
         user = User.query.get_or_404(user_id)
         data = request.get_json() or {}
         
+        if user.is_banned:
+            return jsonify({
+                'success': False,
+                'message': '该用户已被封禁'
+            }), 400
+        
         user.is_banned = True
         user.ban_reason = data.get('reason', '违规操作')
         
@@ -98,6 +107,12 @@ def unban_user(user_id):
     try:
         user = User.query.get_or_404(user_id)
         
+        if not user.is_banned:
+            return jsonify({
+                'success': False,
+                'message': '该用户未被封禁'
+            }), 400
+        
         user.is_banned = False
         user.ban_reason = None
         
@@ -113,6 +128,254 @@ def unban_user(user_id):
         
     except Exception as e:
         return handle_db_error(e, '解封用户')
+
+@admin.route('/admins', methods=['GET'])
+@login_required
+def get_admins():
+    if not is_super_admin():
+        return jsonify({'success': False, 'message': '只有超级管理员可以查看管理员列表'}), 403
+    
+    try:
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 20, type=int)
+        keyword = request.args.get('keyword', None)
+        
+        query = Admin.query
+        
+        if keyword:
+            query = query.filter(Admin.username.contains(keyword))
+        
+        pagination = query.order_by(Admin.created_at.desc()).paginate(
+            page=page, per_page=per_page, error_out=False
+        )
+        
+        return jsonify({
+            'success': True,
+            'data': {
+                'admins': [admin.to_dict() for admin in pagination.items],
+                'total': pagination.total,
+                'pages': pagination.pages,
+                'current_page': page
+            }
+        }), 200
+        
+    except Exception as e:
+        return handle_db_error(e, '获取管理员列表')
+
+@admin.route('/admins', methods=['POST'])
+@login_required
+def create_admin():
+    if not is_super_admin():
+        return jsonify({'success': False, 'message': '只有超级管理员可以创建新管理员'}), 403
+    
+    try:
+        data = request.get_json() or {}
+        
+        if not data or not data.get('username') or not data.get('password'):
+            return jsonify({
+                'success': False,
+                'message': '用户名和密码不能为空'
+            }), 400
+        
+        username = data.get('username').strip()
+        
+        if Admin.query.filter_by(username=username).first():
+            return jsonify({
+                'success': False,
+                'message': '用户名已存在'
+            }), 400
+        
+        role = data.get('role', 'admin')
+        if role not in ['admin', 'super_admin']:
+            role = 'admin'
+        
+        new_admin = Admin(
+            username=username,
+            role=role,
+            is_banned=False
+        )
+        new_admin.set_password(data.get('password'))
+        
+        db.session.add(new_admin)
+        db.session.commit()
+        
+        logger.info(f'超级管理员 {current_user.username} 创建了新管理员: {username}')
+        
+        return jsonify({
+            'success': True,
+            'message': '管理员创建成功',
+            'data': new_admin.to_dict()
+        }), 201
+        
+    except Exception as e:
+        return handle_db_error(e, '创建管理员')
+
+@admin.route('/admins/<int:admin_id>', methods=['GET'])
+@login_required
+def get_admin(admin_id):
+    if not is_super_admin():
+        return jsonify({'success': False, 'message': '只有超级管理员可以查看管理员详情'}), 403
+    
+    try:
+        admin_data = Admin.query.get_or_404(admin_id)
+        
+        return jsonify({
+            'success': True,
+            'data': admin_data.to_dict()
+        }), 200
+        
+    except Exception as e:
+        return handle_db_error(e, '获取管理员详情')
+
+@admin.route('/admins/<int:admin_id>', methods=['PUT'])
+@login_required
+def update_admin(admin_id):
+    if not is_super_admin():
+        return jsonify({'success': False, 'message': '只有超级管理员可以修改管理员信息'}), 403
+    
+    try:
+        admin_data = Admin.query.get_or_404(admin_id)
+        data = request.get_json() or {}
+        
+        if admin_id == current_user.id and 'role' in data:
+            return jsonify({
+                'success': False,
+                'message': '不能修改自己的角色'
+            }), 400
+        
+        if 'role' in data:
+            role = data.get('role')
+            if role not in ['admin', 'super_admin']:
+                return jsonify({
+                    'success': False,
+                    'message': '无效的角色值'
+                }), 400
+            admin_data.role = role
+        
+        if 'is_banned' in data:
+            if admin_id == current_user.id:
+                return jsonify({
+                    'success': False,
+                    'message': '不能封禁自己'
+                }), 400
+            admin_data.is_banned = data.get('is_banned')
+        
+        if data.get('ban_reason'):
+            admin_data.ban_reason = data.get('ban_reason')
+        
+        if data.get('password'):
+            admin_data.set_password(data.get('password'))
+        
+        db.session.commit()
+        
+        logger.info(f'超级管理员 {current_user.username} 修改了管理员 ID: {admin_id} 的信息')
+        
+        return jsonify({
+            'success': True,
+            'message': '管理员信息更新成功',
+            'data': admin_data.to_dict()
+        }), 200
+        
+    except Exception as e:
+        return handle_db_error(e, '修改管理员信息')
+
+@admin.route('/admins/<int:admin_id>', methods=['DELETE'])
+@login_required
+def delete_admin(admin_id):
+    if not is_super_admin():
+        return jsonify({'success': False, 'message': '只有超级管理员可以删除管理员'}), 403
+    
+    try:
+        if admin_id == current_user.id:
+            return jsonify({
+                'success': False,
+                'message': '不能删除自己的账号'
+            }), 400
+        
+        admin_data = Admin.query.get_or_404(admin_id)
+        admin_username = admin_data.username
+        
+        db.session.delete(admin_data)
+        db.session.commit()
+        
+        logger.info(f'超级管理员 {current_user.username} 删除了管理员: {admin_username}')
+        
+        return jsonify({
+            'success': True,
+            'message': '管理员已删除'
+        }), 200
+        
+    except Exception as e:
+        return handle_db_error(e, '删除管理员')
+
+@admin.route('/admins/<int:admin_id>/ban', methods=['POST'])
+@login_required
+def ban_admin(admin_id):
+    if not is_super_admin():
+        return jsonify({'success': False, 'message': '只有超级管理员可以封禁其他管理员'}), 403
+    
+    try:
+        if admin_id == current_user.id:
+            return jsonify({
+                'success': False,
+                'message': '不能封禁自己'
+            }), 400
+        
+        admin_data = Admin.query.get_or_404(admin_id)
+        data = request.get_json() or {}
+        
+        if admin_data.is_banned:
+            return jsonify({
+                'success': False,
+                'message': '该管理员已被封禁'
+            }), 400
+        
+        admin_data.is_banned = True
+        admin_data.ban_reason = data.get('reason', '违规操作')
+        
+        db.session.commit()
+        
+        logger.warning(f'超级管理员 {current_user.username} 封禁了管理员 {admin_data.username} (ID: {admin_id})')
+        
+        return jsonify({
+            'success': True,
+            'message': '管理员已封禁',
+            'data': admin_data.to_dict()
+        }), 200
+        
+    except Exception as e:
+        return handle_db_error(e, '封禁管理员')
+
+@admin.route('/admins/<int:admin_id>/unban', methods=['POST'])
+@login_required
+def unban_admin(admin_id):
+    if not is_super_admin():
+        return jsonify({'success': False, 'message': '只有超级管理员可以解封其他管理员'}), 403
+    
+    try:
+        admin_data = Admin.query.get_or_404(admin_id)
+        
+        if not admin_data.is_banned:
+            return jsonify({
+                'success': False,
+                'message': '该管理员未被封禁'
+            }), 400
+        
+        admin_data.is_banned = False
+        admin_data.ban_reason = None
+        
+        db.session.commit()
+        
+        logger.info(f'超级管理员 {current_user.username} 解封了管理员 {admin_data.username} (ID: {admin_id})')
+        
+        return jsonify({
+            'success': True,
+            'message': '管理员已解封',
+            'data': admin_data.to_dict()
+        }), 200
+        
+    except Exception as e:
+        return handle_db_error(e, '解封管理员')
 
 @admin.route('/posts', methods=['GET'])
 @login_required
