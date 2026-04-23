@@ -42,6 +42,9 @@ def create_app(config_class=Config):
     from routes.admin import admin as admin_blueprint
     app.register_blueprint(admin_blueprint, url_prefix='/api/admin')
     
+    from routes.user import user_routes as user_blueprint
+    app.register_blueprint(user_blueprint, url_prefix='/api/user')
+    
     @app.route('/')
     def index():
         return redirect(url_for('static', filename='index.html'))

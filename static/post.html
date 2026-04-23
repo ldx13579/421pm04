@@ -46,6 +46,48 @@
         </div>
     </div>
     
+    <div id="reportModal" class="modal hidden">
+        <div class="modal-content report-modal">
+            <div class="modal-header">
+                <h3>举报内容</h3>
+                <button class="modal-close" data-modal-close="reportModal">&times;</button>
+            </div>
+            <div class="form-group">
+                <label>举报原因</label>
+                <div class="reason-options" id="reportReasonOptions">
+                    <label class="reason-option">
+                        <input type="radio" name="reportReason" value="色情低俗">
+                        <span>色情低俗</span>
+                    </label>
+                    <label class="reason-option">
+                        <input type="radio" name="reportReason" value="辱骂歧视">
+                        <span>辱骂歧视</span>
+                    </label>
+                    <label class="reason-option">
+                        <input type="radio" name="reportReason" value="虚假信息">
+                        <span>虚假信息</span>
+                    </label>
+                    <label class="reason-option">
+                        <input type="radio" name="reportReason" value="广告推广">
+                        <span>广告推广</span>
+                    </label>
+                    <label class="reason-option">
+                        <input type="radio" name="reportReason" value="其他">
+                        <span>其他</span>
+                    </label>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="reportDescription">补充说明（可选）</label>
+                <textarea id="reportDescription" placeholder="请补充描述问题的具体情况..." rows="3"></textarea>
+            </div>
+            <div style="display: flex; gap: 15px; margin-top: 20px;">
+                <button class="btn btn-primary" data-action="submit-report">提交举报</button>
+                <button class="btn btn-secondary" data-modal-close="reportModal">取消</button>
+            </div>
+        </div>
+    </div>
+    
     <script src="js/api.js"></script>
     <script src="js/utils.js"></script>
     <script src="js/post.js"></script>

@@ -37,6 +37,25 @@ const PostPage = {
             e.preventDefault();
             this.loadComments();
         });
+        
+        Utils.EventDelegator.on('click', '[data-action="report-post"]', (e, el) => {
+            e.preventDefault();
+            this.openReportModal();
+        });
+        
+        Utils.EventDelegator.on('click', '[data-action="submit-report"]', (e, el) => {
+            e.preventDefault();
+            this.submitReport();
+        });
+        
+        Utils.EventDelegator.on('click', '.reason-option', (e, el) => {
+            const radio = el.querySelector('input[type="radio"]');
+            if (radio) {
+                radio.checked = true;
+            }
+            document.querySelectorAll('.reason-option').forEach(opt => opt.classList.remove('selected'));
+            el.classList.add('selected');
+        });
     },
     
     renderPostNotFound() {
@@ -133,7 +152,19 @@ const PostPage = {
                             <span>${this.postData.view_count}</span>
                         </span>
                     </div>
-                    <a href="index.html" class="btn btn-secondary btn-small">返回列表</a>
+                    <div style="display: flex; gap: 10px;">
+                        ${Utils.Auth.currentUser ? `
+                            <button class="report-btn" data-action="report-post">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 9v4"></path>
+                                    <path d="M12 17h.01"></path>
+                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                </svg>
+                                举报
+                            </button>
+                        ` : ''}
+                        <a href="index.html" class="btn btn-secondary btn-small">返回列表</a>
+                    </div>
                 </div>
             </div>
             
@@ -240,6 +271,48 @@ const PostPage = {
                     </div>
                 </div>
             `;
+        }
+    },
+    
+    openReportModal() {
+        if (!Utils.Auth.requireLogin('loginModal')) {
+            return;
+        }
+        
+        document.querySelectorAll('.reason-option').forEach(opt => opt.classList.remove('selected'));
+        const radios = document.querySelectorAll('input[name="reportReason"]');
+        radios.forEach(radio => radio.checked = false);
+        
+        const description = document.getElementById('reportDescription');
+        if (description) description.value = '';
+        
+        Utils.Modal.open('reportModal');
+    },
+    
+    async submitReport() {
+        const selectedReason = document.querySelector('input[name="reportReason"]:checked');
+        
+        if (!selectedReason) {
+            Utils.showToast('请选择举报原因', 'error');
+            return;
+        }
+        
+        const reason = selectedReason.value;
+        const description = document.getElementById('reportDescription')?.value?.trim();
+        
+        try {
+            await api.user.createReport({
+                report_type: 'post',
+                target_id: parseInt(this.postId),
+                reason: reason,
+                description: description
+            });
+            
+            Utils.showToast('举报已提交，感谢您的反馈', 'success');
+            Utils.Modal.close('reportModal');
+            
+        } catch (error) {
+            Utils.showToast(error.message, 'error');
         }
     },
     

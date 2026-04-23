@@ -178,6 +178,7 @@ class Announcement(db.Model):
     content = db.Column(db.Text, nullable=False)
     admin_id = db.Column(db.Integer, db.ForeignKey('admins.id'), nullable=False)
     is_active = db.Column(db.Boolean, default=True)
+    is_pinned = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -187,6 +188,51 @@ class Announcement(db.Model):
             'title': self.title,
             'content': self.content,
             'is_active': self.is_active,
+            'is_pinned': self.is_pinned,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S'),
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S')
         }
+
+class Notification(db.Model):
+    __tablename__ = 'notifications'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    from_user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    notification_type = db.Column(db.String(20), nullable=False)
+    post_id = db.Column(db.Integer, db.ForeignKey('posts.id'))
+    comment_id = db.Column(db.Integer, db.ForeignKey('comments.id'))
+    content = db.Column(db.String(256))
+    is_read = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    from_user = db.relationship('User', foreign_keys=[from_user_id], lazy='select')
+    post = db.relationship('Post', lazy='select')
+    
+    def to_dict(self):
+        data = {
+            'id': self.id,
+            'user_id': self.user_id,
+            'from_user_id': self.from_user_id,
+            'notification_type': self.notification_type,
+            'post_id': self.post_id,
+            'comment_id': self.comment_id,
+            'content': self.content,
+            'is_read': self.is_read,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S')
+        }
+        
+        if self.from_user:
+            if self.notification_type == 'like' and self.post and self.post.is_anonymous:
+                data['from_user'] = {'nickname': '匿名用户', 'avatar': None}
+            elif self.notification_type == 'comment' and self.comment_id:
+                from models import Comment
+                comment = Comment.query.get(self.comment_id)
+                if comment and comment.is_anonymous:
+                    data['from_user'] = {'nickname': '匿名用户', 'avatar': None}
+                else:
+                    data['from_user'] = {'nickname': self.from_user.nickname or self.from_user.username}
+            else:
+                data['from_user'] = {'nickname': self.from_user.nickname or self.from_user.username}
+        
+        return data

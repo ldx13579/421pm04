@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify, session
 from flask_login import login_required, current_user
 from app import db
-from models import Comment, Post
+from models import Comment, Post, Notification
 import logging
 
 logger = logging.getLogger(__name__)
@@ -47,6 +47,19 @@ def create_comment():
         
         db.session.add(comment)
         post.comment_count += 1
+        
+        if post.user_id != current_user.id:
+            notification = Notification(
+                user_id=post.user_id,
+                from_user_id=current_user.id,
+                notification_type='comment',
+                post_id=post.id,
+                comment_id=comment.id,
+                content=f'有人评论了你的帖子'
+            )
+            db.session.add(notification)
+            logger.info(f'创建评论通知: post_id={post.id}, user_id={post.user_id}, from_user_id={current_user.id}')
+        
         db.session.commit()
         
         logger.info(f'用户 {current_user.username} 评论了帖子 ID: {post_id}')
@@ -58,6 +71,7 @@ def create_comment():
         }), 201
         
     except Exception as e:
+        db.session.rollback()
         return handle_db_error(e, '发布评论')
 
 @comments.route('/<int:comment_id>', methods=['GET'])

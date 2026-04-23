@@ -27,6 +27,8 @@ with app.app_context():
     add_column_if_missing('admins', 'is_banned', 'BOOLEAN DEFAULT 0')
     add_column_if_missing('admins', 'ban_reason', 'VARCHAR(256)')
     
+    add_column_if_missing('announcements', 'is_pinned', 'BOOLEAN DEFAULT 0')
+    
     admin = Admin.query.filter_by(username='admin').first()
     if not admin:
         admin = Admin(

@@ -907,3 +907,350 @@ body {
 .hidden {
     display: none !important;
 }
+
+.notification-badge {
+    position: relative;
+}
+
+.notification-badge .badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    background: #ff4757;
+    color: white;
+    font-size: 11px;
+    font-weight: bold;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: badgePulse 2s infinite;
+}
+
+@keyframes badgePulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.1);
+    }
+}
+
+.notification-btn {
+    position: relative;
+    padding: 8px 12px;
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.3s;
+}
+
+.notification-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.notification-list {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.notification-item {
+    padding: 15px;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    transition: background 0.3s;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.notification-item:last-child {
+    border-bottom: none;
+}
+
+.notification-item:hover {
+    background: #f8f9ff;
+}
+
+.notification-item.unread {
+    background: #f0f2ff;
+}
+
+.notification-item.unread .notification-dot {
+    display: inline-block;
+}
+
+.notification-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--primary-color);
+    border-radius: 50%;
+    margin-top: 6px;
+    display: none;
+}
+
+.notification-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.notification-icon.like {
+    background: #fff0f0;
+}
+
+.notification-icon.like svg {
+    stroke: #ff4757;
+}
+
+.notification-icon.comment {
+    background: #f0f7ff;
+}
+
+.notification-icon.comment svg {
+    stroke: #3742fa;
+}
+
+.notification-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.notification-content .title {
+    font-size: 14px;
+    color: #333;
+    margin-bottom: 4px;
+    line-height: 1.4;
+}
+
+.notification-content .time {
+    font-size: 12px;
+    color: #999;
+}
+
+.notification-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.notification-header .actions {
+    display: flex;
+    gap: 10px;
+}
+
+.hot-ranking {
+    background: white;
+    border-radius: var(--border-radius-lg);
+    overflow: hidden;
+}
+
+.hot-ranking .header {
+    background: var(--primary-gradient);
+    padding: 15px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.hot-ranking .header h3 {
+    color: white;
+    font-size: 16px;
+}
+
+.hot-ranking .header .icon {
+    color: #ffd700;
+}
+
+.hot-list {
+    padding: 10px;
+}
+
+.hot-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.hot-item:hover {
+    background: #f8f9ff;
+}
+
+.hot-rank {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--border-radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.hot-rank.top-1 {
+    background: linear-gradient(135deg, #ffd700, #ffaa00);
+    color: white;
+}
+
+.hot-rank.top-2 {
+    background: linear-gradient(135deg, #c0c0c0, #a8a8a8);
+    color: white;
+}
+
+.hot-rank.top-3 {
+    background: linear-gradient(135deg, #cd7f32, #b87333);
+    color: white;
+}
+
+.hot-rank.normal {
+    background: #f0f0f0;
+    color: #666;
+}
+
+.hot-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.hot-info .title {
+    font-size: 14px;
+    color: #333;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+}
+
+.hot-info .stats {
+    font-size: 12px;
+    color: #999;
+    display: flex;
+    gap: 10px;
+}
+
+.report-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    background: none;
+    border: 1px solid #e0e0e0;
+    border-radius: var(--border-radius-sm);
+    color: #666;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.report-btn:hover {
+    border-color: #ff4757;
+    color: #ff4757;
+    background: #fff5f5;
+}
+
+.report-modal .form-group {
+    margin-bottom: 15px;
+}
+
+.report-modal .reason-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.report-modal .reason-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid #e0e0e0;
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.report-modal .reason-option:hover {
+    border-color: var(--primary-color);
+}
+
+.report-modal .reason-option.selected {
+    border-color: var(--primary-color);
+    background: #f8f9ff;
+}
+
+.report-modal .reason-option input {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+
+.report-modal .reason-option span {
+    font-size: 14px;
+    color: #333;
+}
+
+.announcement-pinned {
+    background: linear-gradient(135deg, #fff8e1, #ffebee);
+    border-left: 4px solid #ff9800;
+}
+
+.announcement-pinned .pinned-icon {
+    color: #ff9800;
+    margin-right: 8px;
+}
+
+.announcement-list li.pinned {
+    font-weight: 500;
+}
+
+.announcement-list li.pinned:before {
+    content: '📌';
+    margin-right: 5px;
+}
+
+.modal-large {
+    max-width: 600px !important;
+}
+
+.notification-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: #999;
+}
+
+.notification-empty svg {
+    width: 60px;
+    height: 60px;
+    opacity: 0.3;
+    margin-bottom: 15px;
+}
+
+.load-more-btn {
+    width: 100%;
+    padding: 12px;
+    background: none;
+    border: 1px dashed #e0e0e0;
+    border-radius: var(--border-radius-sm);
+    color: #666;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin-top: 10px;
+}
+
+.load-more-btn:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}

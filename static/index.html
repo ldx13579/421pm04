@@ -56,11 +56,32 @@
                     </div>
                 </div>
                 
+                <div class="hot-ranking" id="hotRanking">
+                    <div class="header">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                        </svg>
+                        <h3>热门排行榜</h3>
+                    </div>
+                    <div class="hot-list" id="hotList">
+                        <div class="loading" style="padding: 20px;">加载中...</div>
+                    </div>
+                </div>
+                
                 <div class="sidebar-card">
                     <h3>公告</h3>
                     <ul class="announcement-list" id="announcementList">
                         <li><a href="#">加载中...</a></li>
                     </ul>
+                </div>
+                
+                <div class="sidebar-card" id="notificationCard" style="display: none;">
+                    <h3>消息通知</h3>
+                    <div id="notificationPreview">
+                        <div class="empty-state" style="padding: 20px;">
+                            <p>暂无新消息</p>
+                        </div>
+                    </div>
                 </div>
                 
                 <div class="sidebar-card">
@@ -93,6 +114,21 @@
                     <a href="login.html" class="btn btn-primary">立即登录</a>
                     <a href="register.html" class="btn btn-secondary">注册账号</a>
                 </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="notificationModal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>消息通知</h3>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <button class="btn btn-secondary btn-small" data-action="read-all-notifications">全部已读</button>
+                    <button class="modal-close" data-modal-close="notificationModal">&times;</button>
+                </div>
+            </div>
+            <div class="notification-list" id="notificationList">
+                <div class="loading">加载中...</div>
             </div>
         </div>
     </div>

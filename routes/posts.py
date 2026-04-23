@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify, session
 from flask_login import login_required, current_user
 from datetime import datetime
 from app import db
-from models import Post, Like, Comment, User
+from models import Post, Like, Comment, User, Notification
 import logging
 
 logger = logging.getLogger(__name__)
@@ -191,6 +191,17 @@ def toggle_like(post_id):
             db.session.add(like)
             post.like_count += 1
             liked = True
+            
+            if post.user_id != current_user.id:
+                notification = Notification(
+                    user_id=post.user_id,
+                    from_user_id=current_user.id,
+                    notification_type='like',
+                    post_id=post.id,
+                    content=f'有人点赞了你的帖子'
+                )
+                db.session.add(notification)
+                logger.info(f'创建点赞通知: post_id={post.id}, user_id={post.user_id}, from_user_id={current_user.id}')
         
         db.session.commit()
         
@@ -203,6 +214,7 @@ def toggle_like(post_id):
         }), 200
         
     except Exception as e:
+        db.session.rollback()
         return handle_db_error(e, '操作点赞')
 
 @posts.route('/<int:post_id>/comments', methods=['GET'])

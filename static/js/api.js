@@ -143,6 +143,51 @@ const api = {
         }
     },
     
+    user: {
+        async createReport(data) {
+            return api.request('/api/user/reports', {
+                method: 'POST',
+                body: data
+            });
+        },
+        
+        async getMyReports(params = {}) {
+            const queryString = new URLSearchParams(params).toString();
+            return api.request(`/api/user/reports/my?${queryString}`);
+        },
+        
+        async getHotPosts(limit = 10) {
+            return api.request(`/api/user/posts/hot?limit=${limit}`);
+        },
+        
+        async getNotifications(params = {}) {
+            const queryString = new URLSearchParams(params).toString();
+            return api.request(`/api/user/notifications?${queryString}`);
+        },
+        
+        async getUnreadCount() {
+            return api.request('/api/user/notifications/unread/count');
+        },
+        
+        async markAsRead(id) {
+            return api.request(`/api/user/notifications/${id}/read`, {
+                method: 'POST'
+            });
+        },
+        
+        async markAllAsRead() {
+            return api.request('/api/user/notifications/read-all', {
+                method: 'POST'
+            });
+        },
+        
+        async deleteNotification(id) {
+            return api.request(`/api/user/notifications/${id}`, {
+                method: 'DELETE'
+            });
+        }
+    },
+    
     admin: {
         async getDashboard() {
             return api.request('/api/admin/dashboard');
@@ -162,6 +207,44 @@ const api = {
         
         async unbanUser(id) {
             return api.request(`/api/admin/users/${id}/unban`, {
+                method: 'POST'
+            });
+        },
+        
+        async getAdmins(params = {}) {
+            const queryString = new URLSearchParams(params).toString();
+            return api.request(`/api/admin/admins?${queryString}`);
+        },
+        
+        async createAdmin(data) {
+            return api.request('/api/admin/admins', {
+                method: 'POST',
+                body: data
+            });
+        },
+        
+        async updateAdmin(id, data) {
+            return api.request(`/api/admin/admins/${id}`, {
+                method: 'PUT',
+                body: data
+            });
+        },
+        
+        async deleteAdmin(id) {
+            return api.request(`/api/admin/admins/${id}`, {
+                method: 'DELETE'
+            });
+        },
+        
+        async banAdmin(id, data) {
+            return api.request(`/api/admin/admins/${id}/ban`, {
+                method: 'POST',
+                body: data
+            });
+        },
+        
+        async unbanAdmin(id) {
+            return api.request(`/api/admin/admins/${id}/unban`, {
                 method: 'POST'
             });
         },
