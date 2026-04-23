@@ -1,5 +1,5 @@
 from app import create_app, db
-from models import Admin, User, Post, Comment, Announcement
+from models import Admin, User, Post, Comment, Announcement, Notification, Report, Like
 from werkzeug.security import generate_password_hash
 from sqlalchemy import inspect
 
