@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - 校园表白墙</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>管理后台</h1>
+            <nav>
+                <span class="user-info">
+                    <span id="adminName">管理员</span>
+                    <button class="btn btn-danger btn-small" onclick="handleLogout()">退出</button>
+                </span>
+            </nav>
+        </header>
+        
+        <div class="stats-grid" style="margin-bottom: 20px;">
+            <div class="stat-item">
+                <div class="number" id="totalUsers">0</div>
+                <div class="label">总用户数</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="bannedUsers">0</div>
+                <div class="label">封禁用户</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="totalPosts">0</div>
+                <div class="label">总帖子数</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="pendingPosts">0</div>
+                <div class="label">待审核帖子</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="totalComments">0</div>
+                <div class="label">总评论数</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="pendingReports">0</div>
+                <div class="label">待处理举报</div>
+            </div>
+        </div>
+        
+        <div class="admin-tabs">
+            <button class="admin-tab active" data-tab="users">用户管理</button>
+            <button class="admin-tab" data-tab="posts">帖子管理</button>
+            <button class="admin-tab" data-tab="comments">评论管理</button>
+            <button class="admin-tab" data-tab="reports">举报管理</button>
+            <button class="admin-tab" data-tab="announcements">公告管理</button>
+        </div>
+        
+        <div class="content-card" id="tabContent">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+    
+    <div id="banModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>封禁用户</h3>
+                <button class="modal-close" onclick="closeModal('banModal')">&times;</button>
+            </div>
+            <form id="banForm">
+                <input type="hidden" id="banUserId">
+                <div class="form-group">
+                    <label>封禁原因</label>
+                    <textarea id="banReason" rows="3" placeholder="请输入封禁原因"></textarea>
+                </div>
+                <div style="display: flex; gap: 15px;">
+                    <button type="submit" class="btn btn-danger">确认封禁</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('banModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="announcementModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="announcementTitle">发布公告</h3>
+                <button class="modal-close" onclick="closeModal('announcementModal')">&times;</button>
+            </div>
+            <form id="announcementForm">
+                <input type="hidden" id="announcementId">
+                <div class="form-group">
+                    <label>标题</label>
+                    <input type="text" id="announcementTitleInput" required placeholder="请输入公告标题">
+                </div>
+                <div class="form-group">
+                    <label>内容</label>
+                    <textarea id="announcementContent" rows="5" required placeholder="请输入公告内容"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="announcementActive" checked>
+                        <span>立即发布</span>
+                    </label>
+                </div>
+                <div style="display: flex; gap: 15px;">
+                    <button type="submit" class="btn btn-primary">保存</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('announcementModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="js/api.js"></script>
+    <script>
+        let currentUser = null;
+        let currentTab = 'users';
+        let currentPage = 1;
+        
+        async function init() {
+            try {
+                const response = await api.auth.getCurrentUser();
+                currentUser = response.user;
+                
+                if (response.user_type !== 'admin') {
+                    showToast('权限不足', 'error');
+                    setTimeout(() => {
+                        redirectTo('index.html');
+                    }, 1000);
+                    return;
+                }
+                
+                document.getElementById('adminName').textContent = currentUser.username;
+                
+            } catch (error) {
+                showToast('请先登录', 'warning');
+                setTimeout(() => {
+                    redirectTo('login.html');
+                }, 1000);
+                return;
+            }
+            
+            await loadDashboard();
+            initTabs();
+            loadTabContent();
+            initForms();
+        }
+        
+        async function loadDashboard() {
+            try {
+                const response = await api.admin.getDashboard();
+                const data = response.data;
+                
+                document.getElementById('totalUsers').textContent = data.total_users;
+                document.getElementById('bannedUsers').textContent = data.banned_users;
+                document.getElementById('totalPosts').textContent = data.total_posts;
+                document.getElementById('pendingPosts').textContent = data.pending_posts;
+                document.getElementById('totalComments').textContent = data.total_comments;
+                document.getElementById('pendingReports').textContent = data.pending_reports;
+                
+            } catch (error) {
+                console.error('加载统计失败:', error);
+            }
+        }
+        
+        function initTabs() {
+            document.querySelectorAll('.admin-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    currentTab = this.dataset.tab;
+                    currentPage = 1;
+                    loadTabContent();
+                });
+            });
+        }
+        
+        async function loadTabContent() {
+            const container = document.getElementById('tabContent');
+            container.innerHTML = '<div class="loading">加载中...</div>';
+            
+            switch (currentTab) {
+                case 'users':
+                    await loadUsers();
+                    break;
+                case 'posts':
+                    await loadPosts();
+                    break;
+                case 'comments':
+                    await loadComments();
+                    break;
+                case 'reports':
+                    await loadReports();
+                    break;
+                case 'announcements':
+                    await loadAnnouncements();
+                    break;
+            }
+            
+            await loadDashboard();
+        }
+        
+        async function loadUsers() {
+            const container = document.getElementById('tabContent');
+            
+            try {
+                const response = await api.admin.getUsers({ page: currentPage, per_page: 20 });
+                
+                if (response.data.users.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <p>暂无用户</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = `
+                    <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+                        <input type="text" id="userSearch" placeholder="搜索用户名/邮箱..." style="flex: 1; padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                        <button class="btn btn-primary" onclick="searchUsers()">搜索</button>
+                        <button class="btn btn-secondary" onclick="resetUsers()">重置</button>
+                    </div>
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>用户名</th>
+                                <th>昵称</th>
+                                <th>邮箱</th>
+                                <th>注册时间</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                
+                html += response.data.users.map(user => `
+                    <tr>
+                        <td>${user.id}</td>
+                        <td>${escapeHtml(user.username)}</td>
+                        <td>${escapeHtml(user.nickname || '-')}</td>
+                        <td>${escapeHtml(user.email)}</td>
+                        <td>${user.created_at}</td>
+                        <td>
+                            <span class="status-badge ${user.is_banned ? 'status-banned' : 'status-approved'}">
+                                ${user.is_banned ? '已封禁' : '正常'}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="action-buttons">
+                                ${user.is_banned ? 
+                                    `<button class="btn btn-success btn-small" onclick="unbanUser(${user.id})">解封</button>` :
+                                    `<button class="btn btn-warning btn-small" onclick="openBanModal(${user.id})">封禁</button>`
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+                
+                html += `</tbody></table>`;
+                
+                if (response.data.pages > 1) {
+                    html += renderPagination(response.data);
+                }
+                
+                container.innerHTML = html;
+                
+            } catch (error) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #ff4757;">
+                        加载失败: ${error.message}
+                    </div>
+                `;
+            }
+        }
+        
+        async function loadPosts() {
+            const container = document.getElementById('tabContent');
+            
+            try {
+                const response = await api.admin.getPosts({ page: currentPage, per_page: 20 });
+                
+                if (response.data.posts.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <p>暂无帖子</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = `
+                    <div style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+                        <select id="postStatusFilter" style="padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                            <option value="">全部状态</option>
+                            <option value="pending">待审核</option>
+                            <option value="approved">已通过</option>
+                            <option value="rejected">已拒绝</option>
+                        </select>
+                        <select id="postTypeFilter" style="padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                            <option value="">全部类型</option>
+                            <option value="confession">表白</option>
+                            <option value="wish">祝福</option>
+                            <option value="tucao">吐槽</option>
+                        </select>
+                        <button class="btn btn-primary" onclick="filterPosts()">筛选</button>
+                        <button class="btn btn-secondary" onclick="resetPosts()">重置</button>
+                    </div>
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>内容</th>
+                                <th>类型</th>
+                                <th>发布者</th>
+                                <th>点赞/评论/浏览</th>
+                                <th>状态</th>
+                                <th>发布时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                
+                html += response.data.posts.map(post => `
+                    <tr>
+                        <td>${post.id}</td>
+                        <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            ${escapeHtml(post.content.substring(0, 50))}${post.content.length > 50 ? '...' : ''}
+                        </td>
+                        <td><span class="post-type-tag ${getPostTypeClass(post.post_type)}">${getPostTypeLabel(post.post_type)}</span></td>
+                        <td>${escapeHtml(post.author ? post.author.nickname || post.author.username : '匿名')}</td>
+                        <td>👍${post.like_count} 💬${post.comment_count} 👁${post.view_count}</td>
+                        <td><span class="status-badge ${getStatusClass(post.status)}">${getStatusLabel(post.status)}</span></td>
+                        <td>${post.created_at}</td>
+                        <td>
+                            <div class="action-buttons">
+                                ${post.status === 'pending' ? `
+                                    <button class="btn btn-success btn-small" onclick="approvePost(${post.id})">通过</button>
+                                    <button class="btn btn-warning btn-small" onclick="rejectPost(${post.id})">拒绝</button>
+                                ` : ''}
+                                <button class="btn btn-danger btn-small" onclick="deletePost(${post.id})">删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+                
+                html += `</tbody></table>`;
+                
+                if (response.data.pages > 1) {
+                    html += renderPagination(response.data);
+                }
+                
+                container.innerHTML = html;
+                
+            } catch (error) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #ff4757;">
+                        加载失败: ${error.message}
+                    </div>
+                `;
+            }
+        }
+        
+        async function loadComments() {
+            const container = document.getElementById('tabContent');
+            
+            try {
+                const response = await api.admin.getComments({ page: currentPage, per_page: 20 });
+                
+                if (response.data.comments.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <p>暂无评论</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = `
+                    <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+                        <select id="commentStatusFilter" style="padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                            <option value="">全部状态</option>
+                            <option value="pending">待审核</option>
+                            <option value="approved">已通过</option>
+                            <option value="rejected">已拒绝</option>
+                        </select>
+                        <button class="btn btn-primary" onclick="filterComments()">筛选</button>
+                        <button class="btn btn-secondary" onclick="resetComments()">重置</button>
+                    </div>
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>帖子ID</th>
+                                <th>评论内容</th>
+                                <th>评论者</th>
+                                <th>状态</th>
+                                <th>评论时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                
+                html += response.data.comments.map(comment => `
+                    <tr>
+                        <td>${comment.id}</td>
+                        <td><a href="post.html?id=${comment.post_id}" target="_blank">${comment.post_id}</a></td>
+                        <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            ${escapeHtml(comment.content.substring(0, 50))}${comment.content.length > 50 ? '...' : ''}
+                        </td>
+                        <td>${escapeHtml(comment.author ? comment.author.nickname || comment.author.username : '匿名')}</td>
+                        <td><span class="status-badge ${getStatusClass(comment.status)}">${getStatusLabel(comment.status)}</span></td>
+                        <td>${comment.created_at}</td>
+                        <td>
+                            <div class="action-buttons">
+                                ${comment.status === 'pending' ? `
+                                    <button class="btn btn-success btn-small" onclick="approveComment(${comment.id})">通过</button>
+                                    <button class="btn btn-warning btn-small" onclick="rejectComment(${comment.id})">拒绝</button>
+                                ` : ''}
+                                <button class="btn btn-danger btn-small" onclick="deleteComment(${comment.id})">删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+                
+                html += `</tbody></table>`;
+                
+                if (response.data.pages > 1) {
+                    html += renderPagination(response.data);
+                }
+                
+                container.innerHTML = html;
+                
+            } catch (error) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #ff4757;">
+                        加载失败: ${error.message}
+                    </div>
+                `;
+            }
+        }
+        
+        async function loadReports() {
+            const container = document.getElementById('tabContent');
+            
+            try {
+                const response = await api.admin.getReports({ page: currentPage, per_page: 20 });
+                
+                if (response.data.reports.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <p>暂无举报</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = `
+                    <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+                        <select id="reportStatusFilter" style="padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                            <option value="">全部状态</option>
+                            <option value="pending">待处理</option>
+                            <option value="resolved">已处理</option>
+                        </select>
+                        <button class="btn btn-primary" onclick="filterReports()">筛选</button>
+                        <button class="btn btn-secondary" onclick="resetReports()">重置</button>
+                    </div>
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>举报类型</th>
+                                <th>关联ID</th>
+                                <th>举报原因</th>
+                                <th>举报者ID</th>
+                                <th>状态</th>
+                                <th>举报时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                
+                html += response.data.reports.map(report => `
+                    <tr>
+                        <td>${report.id}</td>
+                        <td>${report.report_type === 'post' ? '帖子' : '评论'}</td>
+                        <td>${report.post_id || report.comment_id || '-'}</td>
+                        <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            ${escapeHtml(report.reason)}
+                        </td>
+                        <td>${report.user_id}</td>
+                        <td><span class="status-badge ${report.status === 'pending' ? 'status-pending' : 'status-approved'}">${report.status === 'pending' ? '待处理' : '已处理'}</span></td>
+                        <td>${report.created_at}</td>
+                        <td>
+                            <div class="action-buttons">
+                                ${report.status === 'pending' ? `
+                                    <button class="btn btn-success btn-small" onclick="resolveReport(${report.id})">标记处理</button>
+                                ` : ''}
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+                
+                html += `</tbody></table>`;
+                
+                if (response.data.pages > 1) {
+                    html += renderPagination(response.data);
+                }
+                
+                container.innerHTML = html;
+                
+            } catch (error) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #ff4757;">
+                        加载失败: ${error.message}
+                    </div>
+                `;
+            }
+        }
+        
+        async function loadAnnouncements() {
+            const container = document.getElementById('tabContent');
+            
+            try {
+                const response = await api.admin.getAnnouncements();
+                
+                let html = `
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                        <h3 style="margin: 0;">公告列表</h3>
+                        <button class="btn btn-primary" onclick="openCreateAnnouncement()">发布新公告</button>
+                    </div>
+                `;
+                
+                if (response.data.length === 0) {
+                    html += `
+                        <div class="empty-state">
+                            <p>暂无公告</p>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>标题</th>
+                                    <th>内容</th>
+                                    <th>状态</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                    `;
+                    
+                    html += response.data.map(ann => `
+                        <tr>
+                            <td>${ann.id}</td>
+                            <td>${escapeHtml(ann.title)}</td>
+                            <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                ${escapeHtml(ann.content.substring(0, 80))}${ann.content.length > 80 ? '...' : ''}
+                            </td>
+                            <td><span class="status-badge ${ann.is_active ? 'status-approved' : 'status-rejected'}">${ann.is_active ? '已发布' : '已下架'}</span></td>
+                            <td>${ann.created_at}</td>
+                            <td>
+                                <div class="action-buttons">
+                                    <button class="btn btn-secondary btn-small" onclick="editAnnouncement(${ann.id}, '${escapeHtml(ann.title)}', '${escapeHtml(ann.content)}', ${ann.is_active})">编辑</button>
+                                    <button class="btn btn-danger btn-small" onclick="deleteAnnouncement(${ann.id})">删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                    `).join('');
+                    
+                    html += `</tbody></table>`;
+                }
+                
+                container.innerHTML = html;
+                
+            } catch (error) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #ff4757;">
+                        加载失败: ${error.message}
+                    </div>
+                `;
+            }
+        }
+        
+        function renderPagination(data) {
+            let html = '<div class="pagination" style="margin-top: 20px;">';
+            
+            html += `<button ${!data.has_prev ? 'disabled' : ''} onclick="goToPage(${currentPage - 1})">上一页</button>`;
+            
+            const startPage = Math.max(1, currentPage - 2);
+            const endPage = Math.min(data.pages, currentPage + 2);
+            
+            if (startPage > 1) {
+                html += `<button onclick="goToPage(1)">1</button>`;
+                if (startPage > 2) {
+                    html += `<button disabled>...</button>`;
+                }
+            }
+            
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<button class="${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+            }
+            
+            if (endPage < data.pages) {
+                if (endPage < data.pages - 1) {
+                    html += `<button disabled>...</button>`;
+                }
+                html += `<button onclick="goToPage(${data.pages})">${data.pages}</button>`;
+            }
+            
+            html += `<button ${!data.has_next ? 'disabled' : ''} onclick="goToPage(${currentPage + 1})">下一页</button>`;
+            html += '</div>';
+            
+            return html;
+        }
+        
+        function goToPage(page) {
+            currentPage = page;
+            loadTabContent();
+        }
+        
+        function openBanModal(userId) {
+            document.getElementById('banUserId').value = userId;
+            document.getElementById('banReason').value = '';
+            document.getElementById('banModal').classList.remove('hidden');
+        }
+        
+        function openCreateAnnouncement() {
+            document.getElementById('announcementTitle').textContent = '发布公告';
+            document.getElementById('announcementId').value = '';
+            document.getElementById('announcementTitleInput').value = '';
+            document.getElementById('announcementContent').value = '';
+            document.getElementById('announcementActive').checked = true;
+            document.getElementById('announcementModal').classList.remove('hidden');
+        }
+        
+        function editAnnouncement(id, title, content, isActive) {
+            document.getElementById('announcementTitle').textContent = '编辑公告';
+            document.getElementById('announcementId').value = id;
+            document.getElementById('announcementTitleInput').value = title;
+            document.getElementById('announcementContent').value = content;
+            document.getElementById('announcementActive').checked = isActive;
+            document.getElementById('announcementModal').classList.remove('hidden');
+        }
+        
+        async function banUser(userId, reason) {
+            try {
+                await api.admin.banUser(userId, { reason });
+                showToast('封禁成功', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function unbanUser(userId) {
+            try {
+                await api.admin.unbanUser(userId);
+                showToast('解封成功', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function approvePost(postId) {
+            try {
+                await api.admin.approvePost(postId);
+                showToast('审核通过', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function rejectPost(postId) {
+            try {
+                await api.admin.rejectPost(postId);
+                showToast('已拒绝', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function deletePost(postId) {
+            if (!confirm('确定要删除这条帖子吗？')) return;
+            
+            try {
+                await api.admin.deletePost(postId);
+                showToast('删除成功', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function approveComment(commentId) {
+            try {
+                await api.admin.approveComment(commentId);
+                showToast('审核通过', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function rejectComment(commentId) {
+            try {
+                await api.admin.rejectComment(commentId);
+                showToast('已拒绝', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function deleteComment(commentId) {
+            if (!confirm('确定要删除这条评论吗？')) return;
+            
+            try {
+                await api.admin.deleteComment(commentId);
+                showToast('删除成功', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function resolveReport(reportId) {
+            try {
+                await api.admin.resolveReport(reportId);
+                showToast('已标记为处理', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function deleteAnnouncement(annId) {
+            if (!confirm('确定要删除这条公告吗？')) return;
+            
+            try {
+                await api.admin.deleteAnnouncement(annId);
+                showToast('删除成功', 'success');
+                loadTabContent();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        async function searchUsers() {
+            const keyword = document.getElementById('userSearch').value.trim();
+            if (keyword) {
+                try {
+                    const response = await api.admin.getUsers({ keyword, page: 1, per_page: 20 });
+                    renderUsersSearch(response);
+                } catch (error) {
+                    showToast(error.message, 'error');
+                }
+            }
+        }
+        
+        function resetUsers() {
+            document.getElementById('userSearch').value = '';
+            currentPage = 1;
+            loadUsers();
+        }
+        
+        async function filterPosts() {
+            const status = document.getElementById('postStatusFilter').value;
+            const type = document.getElementById('postTypeFilter').value;
+            const params = { page: 1, per_page: 20 };
+            if (status) params.status = status;
+            if (type) params.type = type;
+            
+            try {
+                const response = await api.admin.getPosts(params);
+                renderPostsFilter(response);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        function resetPosts() {
+            document.getElementById('postStatusFilter').value = '';
+            document.getElementById('postTypeFilter').value = '';
+            currentPage = 1;
+            loadPosts();
+        }
+        
+        async function filterComments() {
+            const status = document.getElementById('commentStatusFilter').value;
+            const params = { page: 1, per_page: 20 };
+            if (status) params.status = status;
+            
+            try {
+                const response = await api.admin.getComments(params);
+                renderCommentsFilter(response);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        function resetComments() {
+            document.getElementById('commentStatusFilter').value = '';
+            currentPage = 1;
+            loadComments();
+        }
+        
+        async function filterReports() {
+            const status = document.getElementById('reportStatusFilter').value;
+            const params = { page: 1, per_page: 20 };
+            if (status) params.status = status;
+            
+            try {
+                const response = await api.admin.getReports(params);
+                renderReportsFilter(response);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        function resetReports() {
+            document.getElementById('reportStatusFilter').value = '';
+            currentPage = 1;
+            loadReports();
+        }
+        
+        function initForms() {
+            document.getElementById('banForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const userId = parseInt(document.getElementById('banUserId').value);
+                const reason = document.getElementById('banReason').value.trim() || '违规操作';
+                closeModal('banModal');
+                await banUser(userId, reason);
+            });
+            
+            document.getElementById('announcementForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const annId = document.getElementById('announcementId').value;
+                const title = document.getElementById('announcementTitleInput').value.trim();
+                const content = document.getElementById('announcementContent').value.trim();
+                const isActive = document.getElementById('announcementActive').checked;
+                
+                closeModal('announcementModal');
+                
+                try {
+                    if (annId) {
+                        await api.admin.updateAnnouncement(parseInt(annId), { title, content, is_active: isActive });
+                    } else {
+                        await api.admin.createAnnouncement({ title, content, is_active: isActive });
+                    }
+                    showToast('保存成功', 'success');
+                    loadTabContent();
+                } catch (error) {
+                    showToast(error.message, 'error');
+                }
+            });
+        }
+        
+        async function handleLogout() {
+            try {
+                await api.auth.logout();
+                showToast('已退出登录', 'success');
+                setTimeout(() => {
+                    redirectTo('login.html');
+                }, 500);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+        
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        init();
+    </script>
+</body>
+</html>

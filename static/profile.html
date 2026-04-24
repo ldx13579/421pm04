@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 校园表白墙</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>校园表白墙</h1>
+            <nav id="navBar">
+                <a href="index.html">首页</a>
+                <a href="publish.html" class="btn-disabled" title="请先登录后再发布内容">发布</a>
+                <a href="profile.html" class="active">个人中心</a>
+                <a href="login.html" class="btn btn-primary btn-small">登录</a>
+            </nav>
+        </header>
+        
+        <div id="mainContent">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+    
+    <div id="editModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>编辑资料</h3>
+                <button class="modal-close" data-modal-close="editModal">&times;</button>
+            </div>
+            <form id="editForm">
+                <div class="form-group">
+                    <label>昵称</label>
+                    <input type="text" id="editNickname">
+                </div>
+                <div class="form-group">
+                    <label>性别</label>
+                    <select id="editGender">
+                        <option value="">请选择</option>
+                        <option value="male">男</option>
+                        <option value="female">女</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>个人简介</label>
+                    <textarea id="editBio" rows="4"></textarea>
+                </div>
+                <div style="display: flex; gap: 15px;">
+                    <button type="submit" class="btn btn-primary">保存</button>
+                    <button type="button" class="btn btn-secondary" data-modal-close="editModal">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="passwordModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>修改密码</h3>
+                <button class="modal-close" data-modal-close="passwordModal">&times;</button>
+            </div>
+            <form id="passwordForm">
+                <div class="form-group">
+                    <label>原密码</label>
+                    <input type="password" id="oldPassword" required>
+                </div>
+                <div class="form-group">
+                    <label>新密码</label>
+                    <input type="password" id="newPassword" required>
+                </div>
+                <div class="form-group">
+                    <label>确认新密码</label>
+                    <input type="password" id="confirmNewPassword" required>
+                </div>
+                <div style="display: flex; gap: 15px;">
+                    <button type="submit" class="btn btn-primary">确认修改</button>
+                    <button type="button" class="btn btn-secondary" data-modal-close="passwordModal">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="js/api.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/profile.js"></script>
+</body>
+</html>
